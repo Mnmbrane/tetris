@@ -4,7 +4,7 @@ use crossterm::style::Color;
 
 pub type Coord = (usize, usize);
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub enum TetriminoKind {
     I,
     O,
@@ -15,7 +15,7 @@ pub enum TetriminoKind {
     L,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub enum Orientation {
     Up,
     Right,
@@ -23,7 +23,7 @@ pub enum Orientation {
     Left,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct Tetrimino {
     kind: TetriminoKind,
     orientation: Orientation,

@@ -1,3 +1,4 @@
+mod bag;
 mod tetrimino;
 
 use crossterm::{
@@ -17,7 +18,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::tetrimino::{Coord, Tetrimino, TetriminoKind};
+use crate::{
+    bag::Bag,
+    tetrimino::{Coord, Tetrimino, TetriminoKind},
+};
 
 type Cell = Color;
 
@@ -36,10 +40,14 @@ enum PieceState {
 struct Board {
     board: [[Cell; WIDTH]; HEIGHT],
     falling_rate: f32, // block per second
-    tetrimino: Option<Tetrimino>,
     piece_state: PieceState,
     coord: Coord,
     last_update: Instant,
+    stdout: Stdout,
+
+    bag: Bag,
+    get_curr_tetrimino: Option<Tetrimino>,
+    get_next_tetrimino: Option<Tetrimino>,
 }
 
 impl Board {
@@ -47,23 +55,25 @@ impl Board {
         Self {
             board: [[DEFAULT_COLOR; WIDTH]; HEIGHT],
             falling_rate: 1.0, // 1 block per second
-            tetrimino: None,
             piece_state: PieceState::Spawn,
             coord: SPAWN_COORD,
             last_update: Instant::now(),
+            stdout: stdout(),
+            bag: Bag::new(),
+            get_curr_tetrimino: None,
+            get_next_tetrimino: None,
         }
     }
     /*
      * Render the board through the terminal... for now
      */
     fn render_board(&mut self) {
-        let mut stdout = stdout();
-        execute!(stdout, Clear(crossterm::terminal::ClearType::All)).unwrap();
+        execute!(self.stdout, Clear(crossterm::terminal::ClearType::All)).unwrap();
         for row in 0..self.board.len() {
-            execute!(stdout, MoveTo(0, row as u16)).unwrap();
+            execute!(self.stdout, MoveTo(0, row as u16)).unwrap();
             for col in 0..self.board[row].len() {
                 queue!(
-                    stdout,
+                    self.stdout,
                     SetBackgroundColor(self.board[row][col]),
                     Print("  "),
                     ResetColor // Reset bg color
@@ -71,20 +81,23 @@ impl Board {
                 .unwrap()
             }
             //execute!(stdout, Print("\n"));
-            queue!(stdout, Print("\n")).unwrap();
+            queue!(self.stdout, Print("\n")).unwrap();
         }
 
-        stdout.flush().unwrap();
+        self.stdout.flush().unwrap();
     }
 
     // Add a tetrimino piece based on it's coordinates
-    fn spawn_tetrimino(&mut self, tetrimino: Tetrimino) {
-        let mut stdout = stdout();
-        self.tetrimino = Some(tetrimino);
-        for (row, col) in tetrimino.get_cell_coordinates_at(&self.coord) {
-            self.board[row][col] = tetrimino.get_tetrimino_color();
+    fn render_curr_tetrimino(&mut self) {
+        let cell_coords = self
+            .get_curr_tetrimino
+            .unwrap()
+            .get_cell_coordinates_at(&self.coord);
+
+        for (row, col) in cell_coords {
+            self.board[row][col] = self.get_curr_tetrimino.unwrap().get_tetrimino_color();
             queue!(
-                stdout,
+                self.stdout,
                 MoveTo((col * 2) as u16, row as u16),
                 SetBackgroundColor(self.board[row][col]),
                 Print("  "),
@@ -92,44 +105,49 @@ impl Board {
             )
             .unwrap()
         }
-        stdout.flush().unwrap();
+        self.stdout.flush().unwrap();
     }
 
-    fn get_next_tetrimino(&self) {}
-
-    fn despawn_tetrimino(&mut self) {
-        let mut stdout = stdout();
-        let tetrimino = self.tetrimino.unwrap();
-        for (row, col) in tetrimino.get_cell_coordinates_at(&self.coord) {
+    fn derender_curr_tetrimino(&mut self) {
+        for (row, col) in self
+            .get_curr_tetrimino
+            .unwrap()
+            .get_cell_coordinates_at(&self.coord)
+        {
             self.board[row][col] = DEFAULT_COLOR;
             queue!(
-                stdout,
+                self.stdout,
                 MoveTo((col * 2) as u16, row as u16),
-                SetBackgroundColor(self.board[row][col]),
+                SetBackgroundColor(DEFAULT_COLOR),
                 Print("  "),
                 ResetColor // Reset bg color
             )
             .unwrap()
         }
-        stdout.flush().unwrap();
+        self.stdout.flush().unwrap();
     }
 
     fn update_tetrimino(&mut self) {
         use PieceState::*;
         match self.piece_state {
             Spawn => {
-                self.get_next_tetrimino();
-                self.spawn_tetrimino(Tetrimino::new(TetriminoKind::I));
+                self.get_curr_tetrimino = self.get_next_tetrimino.or_else(|| {
+                    self.get_next_tetrimino = self.bag.next();
+                    self.bag.next()
+                });
+                self.render_curr_tetrimino();
                 self.piece_state = PieceState::Falling;
             }
             Falling => {
                 // Despawn the tetrimino
-                self.despawn_tetrimino();
+                self.derender_curr_tetrimino();
 
                 // update coordinate decrementing the row
                 self.coord.0 += 1;
 
-                self.spawn_tetrimino(self.tetrimino.unwrap());
+                self.render_curr_tetrimino();
+
+                // hits the bottom of the board or hits another piece
             }
             Landed => {
                 // wait 500 ms before locking
