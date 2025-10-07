@@ -1,6 +1,4 @@
-use crate::tetrimino;
-use crate::tetrimino::Tetrimino;
-use crate::tetrimino::TetriminoKind;
+use crate::game::tetrimino::*;
 
 use rand::rng;
 use rand::seq::SliceRandom;

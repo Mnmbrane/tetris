@@ -2,8 +2,6 @@ use std::usize;
 
 use crossterm::style::Color;
 
-pub type Coord = (usize, usize);
-
 #[derive(Clone, Copy, Debug)]
 pub enum TetriminoKind {
     I,
@@ -23,7 +21,6 @@ pub enum Orientation {
     Left,
 }
 
-#[derive(Clone, Copy, Debug)]
 pub struct Tetrimino {
     kind: TetriminoKind,
     orientation: Orientation,
@@ -52,10 +49,14 @@ impl Tetrimino {
         }
     }
 
+    pub fn get_tetrimino_kind(&self) -> TetriminoKind {
+        self.kind
+    }
+
     /*
      * Add the absolute and relative coordiantes for a tetris cell
      */
-    pub fn get_cell_coordinates_at(&self, at_coord: &Coord) -> [(usize, usize); 4] {
+    pub fn get_cell_coordinates_at(&self, at_coord: &(usize, usize)) -> [(usize, usize); 4] {
         use Orientation::*;
         use TetriminoKind::*;
 
